@@ -44,9 +44,9 @@
       ansible.builtin.import_tasks: tasks/007-fonts.yml
       tags: [install, fonts]
 
-    - name: 008 Virtualization Docker and Colima
-      ansible.builtin.import_tasks: tasks/008-docker.yml
-      tags: [install, docker]
+    - name: 008 Containers (Docker/Colima on macOS, Podman on Fedora)
+      ansible.builtin.import_tasks: tasks/008-containers.yml
+      tags: [install, containers]
 
     - name: 009 Install CLI Tools
       ansible.builtin.import_tasks: tasks/009-cli-tools.yml
@@ -133,7 +133,7 @@
 
     - name: Prompt for reboot if system changes were made
       ansible.builtin.pause:
-        prompt: "System requires a reboot to apply all changes (Docker groups/macOS settings). Reboot now? (y/N)"
+        prompt: "System requires a reboot to apply all changes (system/macOS settings). Reboot now? (y/N)"
       register: reboot_prompt
       when: (reboot_required_cmd.rc is defined and reboot_required_cmd.rc == 1) or (ansible_os_family == 'Darwin')
       tags: [reboot]

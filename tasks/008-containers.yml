@@ -1,0 +1,100 @@
+---
+# ---------------------------------------------------------
+# Container runtime
+#   macOS:  Docker CLI + Colima (VM-backed)
+#   Fedora: Podman (rootless, daemonless) with Docker compatibility
+# ---------------------------------------------------------
+
+# ---------------------------------------------------------
+# 1. macOS: Docker CLI & Colima
+# ---------------------------------------------------------
+- name: Install Docker CLI and Colima via Homebrew
+  community.general.homebrew:
+    name:
+      - docker
+      - docker-compose
+      - colima
+    state: present
+  when: ansible_os_family == 'Darwin'
+  tags: [install, containers, macos]
+
+# ---------------------------------------------------------
+# 2. Fedora: Podman
+# ---------------------------------------------------------
+- name: Install Podman and companions
+  ansible.builtin.dnf:
+    name:
+      - podman
+      - podman-compose   # `podman compose` / docker-compose workflows
+      - podman-docker    # `docker` CLI alias + /run/docker.sock compat
+      - buildah          # image builds (buildx equivalent)
+      - skopeo           # inspect/copy images between registries
+    state: present
+    update_cache: yes
+  become: true
+  when: ansible_os_family == 'RedHat'
+  tags: [install, containers, fedora]
+
+- name: Silence the "emulating Docker CLI using podman" notice
+  ansible.builtin.file:
+    path: /etc/containers/nodocker
+    state: touch
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
+  become: true
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers, fedora]
+
+# ---------------------------------------------------------
+# 3. Fedora: rootless setup (replaces docker group + daemon)
+# ---------------------------------------------------------
+- name: Enable rootless Podman API socket (Docker-compatible)
+  ansible.builtin.systemd:
+    name: podman.socket
+    scope: user
+    state: started
+    enabled: true
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers, service]
+
+- name: Ensure user config dir for environment.d exists
+  ansible.builtin.file:
+    path: "{{ ansible_user_dir }}/.config/environment.d"
+    state: directory
+    mode: "0755"
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers]
+
+- name: Point Docker-API clients (lazydocker, etc.) at the rootless Podman socket
+  ansible.builtin.copy:
+    dest: "{{ ansible_user_dir }}/.config/environment.d/podman.conf"
+    content: "DOCKER_HOST=unix://${XDG_RUNTIME_DIR}/podman/podman.sock\n"
+    mode: "0644"
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers]
+
+- name: Check subuid/subgid ranges for rootless containers
+  ansible.builtin.shell: "grep -q '^{{ ansible_user_id }}:' /etc/subuid && grep -q '^{{ ansible_user_id }}:' /etc/subgid"
+  register: subid_check
+  changed_when: false
+  failed_when: false
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers]
+
+- name: Add subuid/subgid ranges if missing
+  ansible.builtin.command: "usermod --add-subuids 100000-165535 --add-subgids 100000-165535 {{ ansible_user_id }}"
+  become: true
+  when: ansible_os_family == 'RedHat' and subid_check.rc != 0
+  tags: [config, containers]
+
+- name: Allow rootless containers to bind privileged ports (>=80)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "80"
+    sysctl_file: /etc/sysctl.d/99-podman-unprivileged-ports.conf
+    state: present
+    reload: true
+  become: true
+  when: ansible_os_family == 'RedHat'
+  tags: [config, containers]

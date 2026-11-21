@@ -21,7 +21,6 @@
       - git-delta
       - gum
       - chafa
-      - php-code-sniffer
       - tree-sitter
       - stylua
       - prettierd

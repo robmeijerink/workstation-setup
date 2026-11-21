@@ -17,7 +17,7 @@ The bootstrap script installs Ansible (via `dnf` on Fedora, Homebrew on macOS), 
 Tasks are ordered and tagged so they can be run selectively (e.g. `ansible-playbook local.yml --tags cli`):
 
 - **Base system** — Fedora (`dnf`, `dnf-automatic` security updates, SSH hardening, firewalld) or macOS (Homebrew, defaults).
-- **Runtimes** — Node.js via `fnm`, Rust via `rustup`, and Go/PHP/Python/kubectl via `asdf`.
+- **Runtimes** — Node.js, Go, PHP, Python and kubectl via `mise`, Rust via `rustup`.
 - **Security** — Bitwarden desktop + CLI, SSH agent integration, GPG agent.
 - **Terminal & shell** — Alacritty, Zsh + Zap, tmux + TPM, Nerd Fonts.
 - **Dev tooling** — Docker/Colima (macOS) or Podman (Fedora), database clients, a curated set of CLI tools, and Neovim with LSP/Mason.

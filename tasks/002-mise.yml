@@ -1,0 +1,43 @@
+---
+# ---------------------------------------------------------
+# 1. Install mise (replaces fnm, nvm and asdf) - Cross-Platform
+# ---------------------------------------------------------
+# mise is installed via Homebrew (Linuxbrew on Fedora). Shell activation
+# (`mise activate zsh`) is handled by the dotfiles (.zshrc).
+
+- name: Install mise
+  community.general.homebrew:
+    name: mise
+    state: present
+    path: "{{ '/home/linuxbrew/.linuxbrew/bin' if ansible_os_family == 'RedHat' else omit }}"
+  tags: [install, node, mise, runtimes]
+
+# ---------------------------------------------------------
+# 2. Bootstrap Node.js LTS
+# ---------------------------------------------------------
+- name: Install latest Node.js LTS version via mise
+  ansible.builtin.shell:
+    cmd: "mise use --global node@lts"
+  environment:
+    PATH: "{{ ('/home/linuxbrew/.linuxbrew/bin:' if ansible_os_family == 'RedHat' else '/opt/homebrew/bin:') + ansible_env.PATH }}"
+  register: mise_node
+  # Only report 'changed' if a new download actually occurred
+  changed_when: "'install' in (mise_node.stdout ~ mise_node.stderr)"
+  tags: [install, node, mise]
+
+# ---------------------------------------------------------
+# 3. Global NPM Packages (Optional but recommended for Solvalutions)
+# ---------------------------------------------------------
+# Only add generic, project-agnostic tools here. Neovim's npm dependency
+# is explicitly handled in 045-neovim-deps.yml to keep domains isolated.
+- name: Install essential global NPM packages
+  ansible.builtin.shell:
+    cmd: "mise exec node@lts -- npm install -g {{ item }}"
+  environment:
+    PATH: "{{ ('/home/linuxbrew/.linuxbrew/bin:' if ansible_os_family == 'RedHat' else '/opt/homebrew/bin:') + ansible_env.PATH }}"
+  loop:
+    - npm-check-updates  # Handy B2B tool for quickly upgrading project dependencies
+    - yarn               # Legacy support for older Vue/Laravel projects
+  # NPM handles its own idempotency by checking hashes before downloading
+  changed_when: false
+  tags: [install, node, npm, packages]

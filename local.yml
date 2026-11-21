@@ -20,9 +20,9 @@
       when: ansible_os_family == 'Darwin'
       tags: [install, base, macos]
 
-    - name: 002 Runtime Node.js via fnm
-      ansible.builtin.import_tasks: tasks/002-node.yml
-      tags: [install, node]
+    - name: 002 Runtime manager mise (Node.js LTS)
+      ansible.builtin.import_tasks: tasks/002-mise.yml
+      tags: [install, node, mise]
 
     - name: 003 Security Bitwarden Desktop CLI and Unlock Check
       ansible.builtin.import_tasks: tasks/003-bitwarden.yml

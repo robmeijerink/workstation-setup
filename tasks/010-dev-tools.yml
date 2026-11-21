@@ -1,13 +1,13 @@
 ---
 # =========================================================
 # Development Environment Parity
-# Focus: Version Management (asdf)
+# Focus: Version Management (mise)
 # =========================================================
 
-# 1. Fedora Specific: System Libraries (Required for asdf runtimes)
+# 1. Fedora Specific: System Libraries (Required for mise runtimes)
 # ---------------------------------------------------------
-# Must run BEFORE the asdf installs below, otherwise the php/python compiles fail.
-- name: Install build dependencies for asdf runtimes (Fedora)
+# Must run BEFORE the mise installs below, otherwise the php/python compiles fail.
+- name: Install build dependencies for mise runtimes (Fedora)
   ansible.builtin.dnf:
     name:
       - autoconf
@@ -37,48 +37,26 @@
   when: ansible_os_family == 'RedHat'
   tags: [install, dev, fedora, runtimes]
 
-# 2. Unified Version Management (asdf)
+# 2. Unified Version Management (mise)
 # ---------------------------------------------------------
-- name: Install asdf version manager
-  community.general.homebrew:
-    name: asdf
-    state: present
-    path: "{{ '/home/linuxbrew/.linuxbrew/bin' if ansible_os_family == 'RedHat' else omit }}"
-  tags: [install, dev, runtimes]
-
-- name: Ensure asdf plugins are present for parity
-  ansible.builtin.shell:
-    cmd: |
-      for plugin in golang php python kubectl; do
-        asdf plugin add $plugin 2>/dev/null || true
-      done
-  environment:
-    PATH: "{{ ('/home/linuxbrew/.linuxbrew/bin:' if ansible_os_family == 'RedHat' else '') + ansible_env.PATH }}"
-  changed_when: false
-  tags: [install, dev, runtimes]
-
-- name: Install and pin latest runtime versions via asdf
+# mise itself (and Node.js) is installed in 002-mise.yml.
+- name: Install and pin latest runtime versions via mise
   ansible.builtin.shell:
     # A failed compile (e.g. php) never halts provisioning, but is reported below.
-    # Supports both asdf 0.16+ ('set') and legacy ('global') syntax.
     cmd: |
-      for plugin in golang php python kubectl; do
-        if ! asdf install "$plugin" latest >/dev/null 2>&1; then
-          echo "FAILED: asdf install $plugin latest"
-          continue
-        fi
-        asdf set -u "$plugin" latest 2>/dev/null || asdf global "$plugin" latest 2>/dev/null || echo "FAILED: pin $plugin"
+      for tool in go php python kubectl; do
+        mise use --global "$tool@latest" >/dev/null 2>&1 || echo "FAILED: mise use $tool@latest"
       done
   environment:
-    PATH: "{{ ('/home/linuxbrew/.linuxbrew/bin:' if ansible_os_family == 'RedHat' else '') + ansible_env.PATH }}"
-  register: asdf_install
+    PATH: "{{ ('/home/linuxbrew/.linuxbrew/bin:' if ansible_os_family == 'RedHat' else '/opt/homebrew/bin:') + ansible_env.PATH }}"
+  register: mise_install
   changed_when: false
   tags: [install, dev, runtimes]
 
-- name: Report failed asdf runtime installs
+- name: Report failed mise runtime installs
   ansible.builtin.debug:
-    msg: "{{ asdf_install.stdout_lines | select('match', '^FAILED') | list }}"
-  when: asdf_install.stdout is search('FAILED')
+    msg: "{{ mise_install.stdout_lines | select('match', '^FAILED') | list }}"
+  when: mise_install.stdout is search('FAILED')
   tags: [install, dev, runtimes]
 
 # 3. Rust Toolchain (Cross-platform)
@@ -118,14 +96,13 @@
   register: xdebug_clone
   tags: [php, debugger]
 
-- name: Build PHP Debugger using fnm environment
+- name: Build PHP Debugger using mise environment
   ansible.builtin.shell:
-    # We use fnm to trigger the build without assuming global npm
+    # We use mise to trigger the build without assuming global npm
     cmd: |
-      export PATH="{{ lookup('env', 'HOME') }}/.local/share/fnm:$PATH"
-      eval "$(fnm env)"
-      npm install
-      npm run build
+      export PATH="{{ '/home/linuxbrew/.linuxbrew/bin' if ansible_os_family == 'RedHat' else '/opt/homebrew/bin' }}:$PATH"
+      mise exec node@lts -- npm install
+      mise exec node@lts -- npm run build
     chdir: "{{ lookup('env', 'HOME') }}/build/vscode-php-debug"
     executable: /bin/zsh
   when: xdebug_clone.changed

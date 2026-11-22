@@ -9,7 +9,7 @@
   ansible.builtin.dnf:
     name:
       - "@development-tools"
-      - openssh-server
+      - openssh-clients
       - procps-ng
       - file
       - git
@@ -61,38 +61,49 @@
   tags: [config, performance, fedora]
 
 # ---------------------------------------------------------
-# 4. Ensure sshd is enabled and running
+# WSL2 detection: its kernel has no SELinux and often no systemd,
+# so the security checks below are skipped there.
 # ---------------------------------------------------------
-- name: Enable and start sshd
+- name: Detect WSL
+  ansible.builtin.set_fact:
+    is_wsl: "{{ ansible_facts['kernel'] is search('(?i)microsoft|wsl') }}"
+  tags: [always]
+
+# ---------------------------------------------------------
+# 4. SECURITY: No inbound SSH
+# This workstation only connects outbound; sshd stays off so nothing
+# listens on port 22 (and there is no sshd_config to harden).
+# ---------------------------------------------------------
+- name: Disable and stop sshd (no inbound SSH)
   ansible.builtin.service:
     name: sshd
-    state: started
-    enabled: true
+    state: stopped
+    enabled: false
   become: true
+  register: sshd_disable
+  failed_when:
+    - sshd_disable is failed
+    - "'Could not find' not in (sshd_disable.msg | default(''))"
+  when: not is_wsl
   tags: [config, security, ssh]
 
 # ---------------------------------------------------------
-# 5. SECURITY: SSH Hardening
+# 5. SECURITY: SELinux must be enforcing
 # ---------------------------------------------------------
-- name: Disable SSH Password Authentication
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^#?PasswordAuthentication"
-    line: "PasswordAuthentication no"
-    validate: "/usr/sbin/sshd -t -f %s"
-  become: true
-  notify: Restart SSH
-  tags: [config, security, ssh]
+- name: Gather SELinux state
+  ansible.builtin.command: getenforce
+  register: selinux_state
+  changed_when: false
+  when: not is_wsl
+  tags: [config, security, selinux]
 
-- name: Disable SSH Root Login
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^#?PermitRootLogin"
-    line: "PermitRootLogin no"
-    validate: "/usr/sbin/sshd -t -f %s"
-  become: true
-  notify: Restart SSH
-  tags: [config, security, ssh]
+- name: Assert SELinux is enforcing
+  ansible.builtin.assert:
+    that: selinux_state.stdout == "Enforcing"
+    fail_msg: "SELinux is {{ selinux_state.stdout }}, expected Enforcing (check /etc/selinux/config)"
+    quiet: true
+  when: not is_wsl
+  tags: [config, security, selinux]
 
 # ---------------------------------------------------------
 # 6. SECURITY: Automatic Security Updates (dnf-automatic)

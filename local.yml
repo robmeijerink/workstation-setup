@@ -145,13 +145,3 @@
         - reboot_prompt.user_input is defined
         - reboot_prompt.user_input | lower == 'y'
       tags: [reboot]
-
-  # =========================================================
-  # HANDLERS (Must ALWAYS be at the end of the play)
-  # =========================================================
-  handlers:
-    - name: Restart SSH
-      ansible.builtin.service:
-        name: sshd
-        state: restarted
-      become: true

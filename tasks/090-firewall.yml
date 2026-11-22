@@ -1,6 +1,6 @@
 ---
 # =========================================================
-# FEDORA / LINUX (firewalld)
+# FEDORA / LINUX (firewalld) - skipped on WSL2 (Windows firewall applies)
 # =========================================================
 - name: Fedora | Ensure firewalld is installed
   ansible.builtin.dnf:
@@ -8,7 +8,9 @@
     state: present
     update_cache: yes
   become: true
-  when: ansible_os_family == "RedHat"
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_facts['kernel'] is not search('(?i)microsoft|wsl')  # not on WSL2
 
 - name: Fedora | Enable and start firewalld
   ansible.builtin.service:
@@ -16,7 +18,9 @@
     state: started
     enabled: true
   become: true
-  when: ansible_os_family == "RedHat"
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_facts['kernel'] is not search('(?i)microsoft|wsl')  # not on WSL2
 
 - name: Fedora | Set default zone to FedoraWorkstation
   ansible.builtin.command: firewall-cmd --set-default-zone=FedoraWorkstation
@@ -24,28 +28,24 @@
   changed_when: "'ZONE_ALREADY_SET' not in firewalld_zone.stderr and firewalld_zone.rc == 0"
   failed_when: firewalld_zone.rc != 0 and 'ZONE_ALREADY_SET' not in firewalld_zone.stderr
   become: true
-  when: ansible_os_family == "RedHat"
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_facts['kernel'] is not search('(?i)microsoft|wsl')  # not on WSL2
 
-- name: Fedora | Allow SSH service
-  ansible.posix.firewalld:
-    service: ssh
-    permanent: true
-    immediate: true
-    state: enabled
-  become: true
-  when: ansible_os_family == "RedHat"
-
-- name: Fedora | Allow standard web traffic
+- name: Fedora | Remove inbound SSH/HTTP/HTTPS (outbound-only workstation)
   ansible.posix.firewalld:
     service: "{{ item }}"
     permanent: true
     immediate: true
-    state: enabled
+    state: disabled
   loop:
+    - ssh
     - http
     - https
   become: true
-  when: ansible_os_family == "RedHat"
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_facts['kernel'] is not search('(?i)microsoft|wsl')  # not on WSL2
 
 # =========================================================
 # MACOS (ALF)

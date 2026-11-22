@@ -6,7 +6,7 @@
 
 # 1. Fedora Specific: System Libraries (Required for mise runtimes)
 # ---------------------------------------------------------
-# Must run BEFORE the mise installs below, otherwise the php/python compiles fail.
+# Must run BEFORE the mise installs below, otherwise the php compile fails.
 - name: Install build dependencies for mise runtimes (Fedora)
   ansible.builtin.dnf:
     name:
@@ -44,7 +44,7 @@
   ansible.builtin.shell:
     # A failed compile (e.g. php) never halts provisioning, but is reported below.
     cmd: |
-      for tool in go php python kubectl; do
+      for tool in go php uv kubectl; do
         mise use --global "$tool@latest" >/dev/null 2>&1 || echo "FAILED: mise use $tool@latest"
       done
   environment:

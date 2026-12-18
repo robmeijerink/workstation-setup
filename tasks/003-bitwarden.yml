@@ -63,6 +63,6 @@
 
 - name: Warn if Bitwarden vault is not unlocked
   ansible.builtin.debug:
-    msg: "Bitwarden vault is not unlocked. The dotfiles step (150) clones over SSH via the Bitwarden agent and will fail while the vault is locked."
+    msg: "Bitwarden vault is not unlocked. Provisioning continues, but enable the SSH agent in the Bitwarden desktop app (Settings > SSH agent) before using git over SSH."
   when: "'unlocked' not in (bw_status.stdout | default(''))"
   tags: [always, security]

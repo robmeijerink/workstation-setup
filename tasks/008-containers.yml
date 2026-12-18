@@ -13,10 +13,58 @@
     name:
       - docker
       - docker-compose
+      - docker-buildx
       - colima
     state: present
   when: ansible_os_family == 'Darwin'
   tags: [install, containers, macos]
+
+# Homebrew installs compose/buildx as CLI plugins outside Docker's search path;
+# register that dir so `docker compose` / `docker buildx` work. Merges into an
+# existing config.json (auths etc. are kept).
+- name: Docker CLI plugins and Colima VM (macOS)
+  when: ansible_os_family == 'Darwin'
+  tags: [config, containers, macos]
+  block:
+    - name: Find Homebrew prefix
+      ansible.builtin.set_fact:
+        homebrew_prefix: "{{ '/opt/homebrew' if ansible_architecture == 'arm64' else '/usr/local' }}"
+
+    - name: Ensure ~/.docker exists
+      ansible.builtin.file:
+        path: "{{ ansible_user_dir }}/.docker"
+        state: directory
+        mode: "0700"
+
+    - name: Read existing Docker config
+      ansible.builtin.slurp:
+        src: "{{ ansible_user_dir }}/.docker/config.json"
+      register: docker_config_raw
+      failed_when: false
+
+    - name: Write Docker config with cliPluginsExtraDirs
+      ansible.builtin.copy:
+        dest: "{{ ansible_user_dir }}/.docker/config.json"
+        mode: "0600"
+        content: >-
+          {{ ((docker_config_raw.content | default('e30=') | b64decode | from_json)
+              | combine({'cliPluginsExtraDirs': [homebrew_prefix ~ '/lib/docker/cli-plugins']}))
+             | to_nice_json }}
+
+    # Create the default Colima VM once with Apple's Virtualization.framework; on
+    # Apple Silicon also enable Rosetta so amd64-only images run fast.
+    # Later `colima start` calls reuse this profile.
+    - name: Create and start the default Colima VM
+      ansible.builtin.command:
+        cmd: >-
+          colima start --vm-type vz
+          {{ '--vz-rosetta' if ansible_architecture == 'arm64' else '' }}
+          --cpu {{ [(ansible_processor_cores | default(4) | int) // 2, 2] | max }}
+          --memory {{ [(ansible_memtotal_mb | default(8192) | int) // 2048, 2] | max }}
+          --disk 100
+        creates: "{{ ansible_user_dir }}/.colima/default/colima.yaml"
+      environment:
+        PATH: "{{ homebrew_prefix }}/bin:{{ ansible_env.PATH }}"
 
 # ---------------------------------------------------------
 # 2. Fedora: Podman

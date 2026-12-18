@@ -37,6 +37,34 @@
   when: ansible_os_family == 'RedHat'
   tags: [install, dev, fedora, runtimes]
 
+# 1b. macOS Specific: Homebrew libraries for the php source build
+#     (list from the vfox-php README; the plugin sets PKG_CONFIG_PATH itself)
+# ---------------------------------------------------------
+- name: Install build dependencies for mise runtimes (macOS)
+  community.general.homebrew:
+    name:
+      - autoconf
+      - bison
+      - re2c
+      - pkgconf
+      - libxml2
+      - openssl@3
+      - icu4c
+      - zlib
+      - libzip
+      - oniguruma
+      - freetype
+      - jpeg
+      - libpng
+      - webp
+      - gmp
+      - libsodium
+      - readline
+      - bzip2
+    state: present
+  when: ansible_os_family == 'Darwin'
+  tags: [install, dev, macos, runtimes]
+
 # 2. Unified Version Management (mise)
 # ---------------------------------------------------------
 # mise itself (and Node.js) is installed in 002-mise.yml.

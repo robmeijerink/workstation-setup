@@ -24,13 +24,23 @@
 # ---------------------------------------------------------
 # 2. Clone Dotfiles Repository
 # ---------------------------------------------------------
+# The repo is public: fetch over HTTPS so a fresh machine needs no SSH key yet
+# (the Bitwarden SSH agent has to be enabled by hand in the desktop app first).
+# Pushes still go over SSH via the push URL below.
 - name: Clone dotfiles repository from GitHub
   ansible.builtin.git:
-    repo: "git@github.com:robmeijerink/dotfiles.git"
+    repo: "https://github.com/robmeijerink/dotfiles.git"
     dest: "{{ ansible_user_dir }}/.dotfiles"
     version: main
-    accept_hostkey: yes
   register: dotfiles_repo
+  tags: [config, dotfiles]
+
+- name: Push dotfiles over SSH
+  community.general.git_config:
+    scope: local
+    repo: "{{ ansible_user_dir }}/.dotfiles"
+    name: remote.origin.pushurl
+    value: "git@github.com:robmeijerink/dotfiles.git"
   tags: [config, dotfiles]
 
 # ---------------------------------------------------------

@@ -21,6 +21,18 @@
   tags: [install, base, macos]
 
 # ---------------------------------------------------------
+# 1b. Rosetta 2 (Apple Silicon): needed by Colima's vz-rosetta
+#     to run amd64-only container images at near-native speed
+# ---------------------------------------------------------
+- name: Install Rosetta 2 (Apple Silicon)
+  ansible.builtin.command:
+    cmd: softwareupdate --install-rosetta --agree-to-license
+    creates: /Library/Apple/usr/share/rosetta/rosetta
+  become: true
+  when: ansible_os_family == 'Darwin' and ansible_architecture == 'arm64'
+  tags: [install, base, macos, rosetta]
+
+# ---------------------------------------------------------
 # 2. System Level Tweaks: Keyboard & Ergonomics (Neovim)
 # ---------------------------------------------------------
 - name: Disable macOS ApplePressAndHoldEnabled for Neovim navigation

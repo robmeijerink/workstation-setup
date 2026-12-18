@@ -19,6 +19,16 @@
   changed_when: false
   tags: [zsh, config]
 
+# Homebrew's zsh (/opt/homebrew/bin/zsh) is not a standard shell; chsh and some
+# apps refuse a login shell that is not listed in /etc/shells.
+- name: Register Zsh as an allowed login shell
+  ansible.builtin.lineinfile:
+    path: /etc/shells
+    line: "{{ zsh_location.stdout }}"
+    state: present
+  become: true
+  tags: [zsh, config]
+
 - name: Set Zsh as the default shell
   ansible.builtin.user:
     name: "{{ lookup('env', 'USER') }}"
